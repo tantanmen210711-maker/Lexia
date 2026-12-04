@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="自分専用単語帳" />
+  <title>自分専用単語帳 Webアプリ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* カスタムスクロールバー非表示（横スクロールチップ用） */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* タップ時のハイライト防止 */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* カードフリップ風のアニメーション */
+    .card-pop {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+    }
+    .card-pop:active {
+      transform: scale(0.98);
+    }
+    /* iPhoneのセーフエリア対応 */
+    .pb-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- アプリ全体のコンテナ -->
+  <div id="app" class="max-w-xl mx-auto min-h-screen flex flex-col relative pb-20">
+    
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-20 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">📘</span>
+        <h1 class="font-bold text-lg tracking-tight">自分専用単語帳</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="header-streak" class="text-xs font-bold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300">
+          🔥 1日連続
+        </span>
+        <button id="theme-toggle" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="テーマ切り替え">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- メインコンテンツ領域 -->
+    <main id="main-content" class="flex-1 p-4 space-y-4">
+      <!-- JavaScriptによって動的に描画されます -->
+    </main>
+
+    <!-- 通知トースト（alertの代替） -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-[-10px]">
+      <div id="toast-message" class="bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-bold px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2">
+      </div>
+    </div>
+
+    <!-- モーダルダイアログコンテナ -->
+    <div id="modal-backdrop" class="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs hidden items-center justify-center p-4">
+      <div id="modal-box" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+        <!-- モーダルの中身がここに入ります -->
+      </div>
+    </div>
+
+    <!-- ボトムナビゲーションバー（5タブ） -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe">
+      <div class="max-w-xl mx-auto grid grid-cols-5 h-16">
+        <button onclick="switchTab(0)" id="nav-0" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-indigo-600 dark:text-indigo-400">
+          <span class="text-xl leading-none">🏠</span>
+          <span class="text-[11px] font-bold">ホーム</span>
+        </button>
+        <button onclick="switchTab(1)" id="nav-1" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400">
+          <span class="text-xl leading-none">📁</span>
+          <span class="text-[11px] font-medium">登録・CSV</span>
+        </button>
+        <button onclick="switchTab(2)" id="nav-2" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400">
+          <span class="text-xl leading-none">📚</span>
+          <span class="text-[11px] font-medium">単語帳一覧</span>
+        </button>
+        <button onclick="switchTab(3)" id="nav-3" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400">
+          <span class="text-xl leading-none">🃏</span>
+          <span class="text-[11px] font-medium">カード</span>
+        </button>
+        <button onclick="switchTab(4)" id="nav-4" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400">
+          <span class="text-xl leading-none">📝</span>
+          <span class="text-[11px] font-medium">テスト</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. データ管理・状態 (LocalStorage & State)
+    // ==========================================
+    const STORAGE_KEY = 'vocab_web_app_words_v1';
+    const STREAK_DATE_KEY = 'vocab_web_app_last_date';
+    const STREAK_COUNT_KEY = 'vocab_web_app_streak';
+    const THEME_KEY = 'vocab_web_app_theme';
+
+    let state = {
+      words: [],
+      streak: 1,
+      activeTab: 0,
+      // 登録タブ用状態
+      regSelectedBook: '',
+      regCategory: '英語',
+      // 単語帳一覧タブ用状態
+      listOpenedBook: null,
+      listSearchQuery: '',
+      listOnlyWrong: false,
+      // カードタブ用状態
+      cardSelectedBook: 'すべて',
+      cardOnlyWrong: false,
+      cardStartNum: '',
+      cardEndNum: '',
+      cardIndex: 0,
+      cardIsFlipped: false,
+      // テストタブ用状態
+      testSelectedTarget: 'すべて（全体ランダム）',
+      testOnlyBookWrong: false,
+      testStartNum: '',
+      testEndNum: '',
+      testIsRandom: true,
+      testIsTesting: false,
+      testIsFinished: false,
+      testQueue: [],
+      testCurrentIndex: 0,
+      testShowAnswer: false,
+      testCorrectCount: 0
+    };
+
+    // 初期起動時の読み込み処理
+    function initApp() {
+      initTheme();
+      loadWords();
+      checkAndUpdateStreak();
+      render();
+    }
+
+    // ダークモード設定
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = savedTheme ? savedTheme === 'dark' : prefersDark;
+      applyTheme(isDark);
+
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const currentlyDark = document.documentElement.classList.contains('dark');
+        applyTheme(!currentlyDark);
+      });
+    }
+
+    function applyTheme(isDark) {
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        document.getElementById('theme-icon').textContent = '☀️';
+        localStorage.setItem(THEME_KEY, 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.getElementById('theme-icon').textContent = '🌙';
+        localStorage.setItem(THEME_KEY, 'light');
+      }
+    }
+
+    // 単語データのロード（初回はサンプルデータを用意）
+    function loadWords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          state.words = JSON.parse(raw);
+        } else {
+          // 初めて開いた人向けのサンプル単語帳
+          state.words = [
+            { id: generateId(), bookName: 'サンプル英単語', word: 'transient', meaning: 'はかない、一時的な', category: '英語', isWrong: true },
+            { id: generateId(), bookName: 'サンプル英単語', word: 'elaborate', meaning: '精巧な、念入りに作る', category: '英語', isWrong: false },
+            { id: generateId(), bookName: 'サンプル英単語', word: 'inevitable', meaning: '避けられない、必然的な', category: '英語', isWrong: false },
+            { id: generateId(), bookName: 'サンプル古文単語', word: 'いまは昔', meaning: '今はもう昔のことだが', category: '古文', isWrong: false },
+            { id: generateId(), bookName: 'サンプル古文単語', word: 'おどろく', meaning: '目が覚める、ハッと気づく', category: '古文', isWrong: true }
+          ];
+          saveWords();
+        }
+        const books = getBooks();
+        if (books.length > 0 && !state.regSelectedBook) {
+          state.regSelectedBook = books[0];
+        }
+      } catch (e) {
+        console.error('Failed to load words:', e);
+        state.words = [];
+      }
+    }
+
+    function saveWords() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.words));
+      } catch (e) {
+        showToast('データの保存に失敗しました', 'error');
+      }
+    }
+
+    // 連続学習日数のチェックと更新
+    function checkAndUpdateStreak() {
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+      const lastDate = localStorage.getItem(STREAK_DATE_KEY) || '';
+      let streak = parseInt(localStorage.getItem(STREAK_COUNT_KEY) || '0', 10);
+
+      if (lastDate !== todayStr) {
+        const yesterday = new Date(now);
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = `${yesterday.getFullYear()}${String(yesterday.getMonth() + 1).padStart(2, '0')}${String(yesterday.getDate()).padStart(2, '0')}`;
+
+        streak = (lastDate === yesterdayStr) ? streak + 1 : 1;
+        localStorage.setItem(STREAK_DATE_KEY, todayStr);
+        localStorage.setItem(STREAK_COUNT_KEY, String(streak));
+      }
+      state.streak = streak;
+      document.getElementById('header-streak').textContent = `🔥 ${streak}日連続`;
+    }
+
+    // ユーティリティ関数
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).substring(2, 8);
+    }
+
+    function getBooks() {
+      return [...new Set(state.words.map(w => w.bookName))];
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+    }
+
+    // 音声読み上げ機能 (Web Speech API)
+    function speakWord(text, category) {
+      if (category !== '英語') return;
+      if (!('speechSynthesis' in window)) {
+        showToast('このブラウザは音声読み上げに対応していません');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.95;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // トースト通知表示
+    let toastTimer = null;
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const textEl = document.getElementById('toast-message');
+      textEl.textContent = msg;
+      container.classList.remove('opacity-0', 'translate-y-[-10px]');
+      container.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        container.classList.remove('opacity-100', 'translate-y-0');
+        container.classList.add('opacity-0', 'translate-y-[-10px]');
+      }, 2600);
+    }
+
+    // モーダル制御
+    function openModal(htmlContent) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const box = document.getElementById('modal-box');
+      box.innerHTML = htmlContent;
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modal-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    // 背景クリックでモーダルを閉じる
+    document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    });
+
+    // タブ切り替え
+    function switchTab(tabIndex) {
+      state.activeTab = tabIndex;
+      for (let i = 0; i < 5; i++) {
+        const btn = document.getElementById(`nav-${i}`);
+        if (i === tabIndex) {
+          btn.classList.remove('text-slate-500', 'dark:text-slate-400');
+          btn.classList.add('text-indigo-600', 'dark:text-indigo-400');
+          btn.querySelector('span:last-child').classList.add('font-bold');
+        } else {
+          btn.classList.add('text-slate-500', 'dark:text-slate-400');
+          btn.classList.remove('text-indigo-600', 'dark:text-indigo-400');
+          btn.querySelector('span:last-child').classList.remove('font-bold');
+        }
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==========================================
+    // 2. メイン描画ルーター
+    // ==========================================
+    function render() {
+      const main = document.getElementById('main-content');
+      switch (state.activeTab) {
+        case 0:
+          main.innerHTML = renderHomeTab();
+          break;
+        case 1:
+          main.innerHTML = renderRegisterTab();
+          attachRegisterEvents();
+          break;
+        case 2:
+          main.innerHTML = renderBookListTab();
+          break;
+        case 3:
+          main.innerHTML = renderCardTab();
+          break;
+        case 4:
+          main.innerHTML = renderTestTab();
+          break;
+      }
+    }
+
+    // ==========================================
+    // 3. ホーム画面 (Tab 0)
+    // ==========================================
+    function renderHomeTab() {
+      const books = getBooks();
+      const totalCount = state.words.length;
+      const wrongCount = state.words.filter(w => w.isWrong).length;
+      const memorizedCount = totalCount - wrongCount;
+      const rate = totalCount > 0 ? Math.round((memorizedCount * 100) / totalCount) : 0;
+
+      return `
+        <div class="space-y-5 pt-2">
+          <!-- ストリークヒーローカード -->
+          <div class="bg-gradient-to-br from-indigo-600 to-violet-700 text-white rounded-3xl p-6 shadow-lg text-center relative overflow-hidden">
+            <p class="text-indigo-100 text-sm font-medium">🔥 連続学習日数</p>
+            <div class="text-5xl font-extrabold my-2 tracking-tight">${state.streak} <span class="text-2xl font-bold">日</span></div>
+            <p class="text-xs text-indigo-200">毎日少しずつ続けて語彙力を伸ばしましょう！</p>
+          </div>
+
+          <!-- 学習データサマリー -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-xs space-y-4">
+            <h2 class="font-bold text-base flex items-center gap-2">📊 学習データの状況</h2>
+            
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-2xl">
+                <p class="text-xs text-slate-500 dark:text-slate-400">単語帳数</p>
+                <p class="text-xl font-extrabold mt-0.5">${books.length}<span class="text-xs font-normal ml-0.5">冊</span></p>
+              </div>
+              <div class="bg-slate-50 dark:bg-slate-800/70 p-3 rounded-2xl">
+                <p class="text-xs text-slate-500 dark:text-slate-400">登録合計</p>
+                <p class="text-xl font-extrabold mt-0.5">${totalCount}<span class="text-xs font-normal ml-0.5">語</span></p>
+              </div>
+              <div class="bg-rose-50 dark:bg-rose-950/40 p-3 rounded-2xl">
+                <p class="text-xs text-rose-600 dark:text-rose-400 font-medium">★重要単語</p>
+                <p class="text-xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5">${wrongCount}<span class="text-xs font-normal ml-0.5">語</span></p>
+              </div>
+            </div>
+
+            <!-- 暗記達成率プログレスバー -->
+            <div class="pt-1 space-y-2">
+              <div class="flex justify-between items-end">
+                <span class="text-sm font-bold text-slate-700 dark:text-slate-300">💡 暗記達成率</span>
+                <span class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">${rate}% <span class="text-xs font-normal text-slate-500">(${memorizedCount}/${totalCount}語)</span></span>
+              </div>
+              <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full transition-all duration-500" style="width: ${rate}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- データ管理＆バックアップ -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-xs space-y-3">
+            <h2 class="font-bold text-base">⚙️ データ管理・バックアップ</h2>
+            <button onclick="exportCSV()" class="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-xs transition flex items-center justify-center gap-2">
+              <span>📤</span> 全単語データをCSVで保存（バックアップ）
+            </button>
+            <button onclick="confirmResetWrong()" class="w-full py-3 px-4 rounded-2xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-sm transition">
+              すべての「★重要」マークをリセット
+            </button>
+          </div>
+
+          <!-- iPhone/iPadホーム画面追加のヒント -->
+          <div class="bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 rounded-2xl p-4 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p class="font-bold text-indigo-700 dark:text-indigo-300 mb-1">📱 iPhone / iPad でアプリのように使う方法</p>
+            Safariの下部（または右上）にある共有ボタン（□に↑）をタップし、<strong>「ホーム画面に追加」</strong>を選ぶと、全画面の単語帳アプリとしてホーム画面から起動できます！
+          </div>
+        </div>
+      `;
+    }
+
+    // 重要マーク一括リセットの二段階認証モーダル
+    function confirmResetWrong() {
+      openModal(`
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white">進捗のリセット確認</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          すべての単語の「★重要（要復習）」マークを外してリセットしますか？この操作は元に戻せません。
+        </p>
+        <div class="flex gap-2 pt-2">
+          <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-sm">キャンセル</button>
+          <button onclick="executeResetWrong()" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm">リセットする</button>
+        </div>
+      `);
+    }
+
+    function executeResetWrong() {
+      state.words = state.words.map(w => ({ ...w, isWrong: false }));
+      saveWords();
+      closeModal();
+      showToast('すべての重要マークをリセットしました');
+      render();
+    }
+
+    // CSVエクスポート（UTF-8 BOM付きでExcelでも文字化けしない）
+    function exportCSV() {
+      if (state.words.length === 0) {
+        showToast('エクスポートする単語がありません');
+        return;
+      }
+      const lines = state.words.map(w => {
+        const safeWord = w.word.includes(',') ? `"${w.word}"` : w.word;
+        const safeMeaning = w.meaning.includes(',') ? `"${w.meaning}"` : w.meaning;
+        return `${safeWord},${safeMeaning},${w.category}`;
+      });
+      const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+      const blob = new Blob([bom, lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `my_vocabulary_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSVファイルをダウンロードしました！');
+    }
+
+    // ==========================================
+    // 4. 単語登録・CSVインポート画面 (Tab 1)
+    // ==========================================
+    function renderRegisterTab() {
+      const books = getBooks();
+      if (state.regSelectedBook && !books.includes(state.regSelectedBook) && state.regSelectedBook.trim() === '') {
+        state.regSelectedBook = books[0] || '';
+      }
+      const currentCount = state.words.filter(w => w.bookName === state.regSelectedBook).length;
+
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl font-bold">単語の登録・CSVインポート</h2>
+
+          <!-- 新しい単語帳の作成 -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 shadow-xs space-y-3">
+            <label class="block text-xs font-bold text-slate-500 dark:text-slate-400">新しい単語帳を作成</label>
+            <div class="flex gap-2">
+              <input type="text" id="new-book-input" placeholder="例: シス単、古文単語315" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button onclick="createNewBook()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shrink-0">作成</button>
+            </div>
+
+            ${books.length > 0 ? `
+              <div class="pt-1">
+                <p class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">登録先の単語帳を選択:</p>
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                  ${books.map(b => `
+                    <button onclick="selectRegBook('${escapeHtml(b)}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${state.regSelectedBook === b ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
+                      📁 ${escapeHtml(b)}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          ${state.regSelectedBook ? `
+            <!-- 選択中の単語帳への登録パネル -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-xs space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 class="font-bold text-base">📁 「${escapeHtml(state.regSelectedBook)}」へ登録</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800">現在 ${currentCount}語</span>
+              </div>
+
+              <!-- CSV一括インポート -->
+              <div>
+                <input type="file" id="csv-file-input" accept=".csv,text/csv,text/plain" class="hidden" />
+                <button onclick="document.getElementById('csv-file-input').click()" class="w-full py-3 px-4 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-xs transition flex items-center justify-center gap-2">
+                  <span>📂</span> CSVファイルから一括インポート
+                </button>
+                <p class="text-[11px] text-slate-400 mt-1.5 text-center">形式: 「単語,意味,カテゴリ(英語/古文)」のUTF-8 CSV</p>
+              </div>
+
+              <div class="relative flex py-1 items-center">
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+                <span class="flex-shrink mx-3 text-xs text-slate-400">または 1語ずつ入力</span>
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+              </div>
+
+              <!-- 手動入力フォーム -->
+              <div class="space-y-3">
+                <div class="flex gap-2">
+                  <button onclick="setRegCategory('英語')" class="flex-1 py-2 rounded-xl text-xs font-bold border transition ${state.regCategory === '英語' ? 'bg-indigo-50 border-indigo-600 text-indigo-700 dark:bg-indigo-950/60 dark:border-indigo-400 dark:text-indigo-300' : 'border-slate-200 dark:border-slate-700 text-slate-500'}">
+                    🇺🇸 英語
+                  </button>
+                  <button onclick="setRegCategory('古文')" class="flex-1 py-2 rounded-xl text-xs font-bold border transition ${state.regCategory === '古文' ? 'bg-amber-50 border-amber-600 text-amber-700 dark:bg-amber-950/60 dark:border-amber-400 dark:text-amber-300' : 'border-slate-200 dark:border-slate-700 text-slate-500'}">
+                    🇯🇵 古文
+                  </button>
+                </div>
+
+                <div>
+                  <input type="text" id="word-input" placeholder="単語（例: apple / いまは昔）" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <input type="text" id="meaning-input" placeholder="意味（例: りんご / 今はもう昔のことだが）" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+
+                <button onclick="addSingleWord()" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-xs transition">
+                  1語ずつ保存する
+                </button>
+              </div>
+            </div>
+          ` : `
+            <div class="text-center py-12 text-slate-400 text-sm bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
+              まずは上の欄から新しい単語帳を作成してください
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function attachRegisterEvents() {
+      const fileInput = document.getElementById('csv-file-input');
+      if (fileInput) {
+        fileInput.addEventListener('change', handleCSVUpload);
+      }
+    }
+
+    function createNewBook() {
+      const input = document.getElementById('new-book-input');
+      const name = input.value.trim();
+      if (!name) {
+        showToast('単語帳名を入力してください');
+        return;
+      }
+      state.regSelectedBook = name;
+      render();
+      showToast(`単語帳「${name}」を選択しました`);
+    }
+
+    function selectRegBook(bookName) {
+      state.regSelectedBook = bookName;
+      render();
+    }
+
+    function setRegCategory(cat) {
+      state.regCategory = cat;
+      render();
+    }
+
+    function addSingleWord() {
+      const wordEl = document.getElementById('word-input');
+      const meaningEl = document.getElementById('meaning-input');
+      const w = wordEl.value.trim();
+      const m = meaningEl.value.trim();
+
+      if (!w || !m) {
+        showToast('単語と意味の両方を入力してください');
+        return;
+      }
+
+      state.words.push({
+        id: generateId(),
+        bookName: state.regSelectedBook,
+        word: w,
+        meaning: m,
+        category: state.regCategory,
+        isWrong: false
+      });
+      saveWords();
+      showToast(`「${w}」を追加しました！`);
+      render();
+    }
+
+    // CSVファイルのパース処理
+    function handleCSVUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const text = e.target.result;
+        const lines = text.split(/\r?\n/);
+        const imported = [];
+
+        for (let line of lines) {
+          if (!line.trim()) continue;
+          const tokens = line.split(',');
+          if (tokens.length >= 2) {
+            const w = tokens[0].replace(/^"|"$/g, '').trim();
+            const m = tokens[1].replace(/^"|"$/g, '').trim();
+            let cat = tokens.length >= 3 ? tokens[2].replace(/^"|"$/g, '').trim() : '英語';
+            if (cat !== '古文') cat = '英語';
+
+            if (w && m) {
+              imported.push({
+                id: generateId(),
+                bookName: state.regSelectedBook,
+                word: w,
+                meaning: m,
+                category: cat,
+                isWrong: false
+              });
+            }
+          }
+        }
+
+        if (imported.length > 0) {
+          state.words = [...state.words, ...imported];
+          saveWords();
+          showToast(`${imported.length} 語をCSVからインポートしました！`);
+          render();
+        } else {
+          showToast('有効なデータが見つかりませんでした');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    // ==========================================
+    // 5. 単語帳一覧画面 (Tab 2)
+    // ==========================================
+    function renderBookListTab() {
+      const books = getBooks();
+
+      // 単語帳一覧ビュー（フォルダ選択画面）
+      if (!state.listOpenedBook) {
+        return `
+          <div class="space-y-4">
+            <h2 class="text-xl font-bold">単語帳一覧</h2>
+            ${books.length === 0 ? `
+              <div class="text-center py-16 text-slate-400 text-sm bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
+                まだ単語帳がありません。「登録・CSV」から追加してください。
+              </div>
+            ` : `
+              <div class="space-y-3">
+                ${books.map(book => {
+                  const bWords = state.words.filter(w => w.bookName === book);
+                  const wrongCount = bWords.filter(w => w.isWrong).length;
+                  return `
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 shadow-xs flex items-center justify-between gap-2">
+                      <div onclick="openBook('${escapeHtml(book)}')" class="flex-1 cursor-pointer py-1">
+                        <div class="font-bold text-lg flex items-center gap-1.5">
+                          <span>📁</span> ${escapeHtml(book)}
+                        </div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-3">
+                          <span>全 ${bWords.length} 語</span>
+                          <span class="text-rose-600 dark:text-rose-400 font-bold">★重要: ${wrongCount} 語</span>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openBook('${escapeHtml(book)}')" class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-bold">開く</button>
+                        <button onclick="openThreeStepBookDelete('${escapeHtml(book)}')" class="px-3 py-2 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold">単語帳削除</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      // 選択した単語帳の中身（単語リスト）
+      const bookWords = state.words.filter(w => w.bookName === state.listOpenedBook);
+      const indexedWords = bookWords
+        .map((item, idx) => ({ number: idx + 1, item }))
+        .filter(({ item }) => {
+          const matchWrong = !state.listOnlyWrong || item.isWrong;
+          const q = state.listSearchQuery.toLowerCase();
+          const matchQuery = !q || item.word.toLowerCase().includes(q) || item.meaning.toLowerCase().includes(q);
+          return matchWrong && matchQuery;
+        });
+
+      return `
+        <div class="space-y-3">
+          <button onclick="closeBook()" class="text-indigo-600 dark:text-indigo-400 font-bold text-sm flex items-center gap-1 py-1">
+            <span>＜</span> 単語帳一覧へ戻る
+          </button>
+
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-bold">📁 ${escapeHtml(state.listOpenedBook)} <span class="text-sm font-normal text-slate-500">(${bookWords.length}語)</span></h2>
+          </div>
+
+          <!-- 検索＆★重要フィルター -->
+          <div class="flex gap-2">
+            <input type="text" value="${escapeHtml(state.listSearchQuery)}" oninput="updateListSearch(this.value)" placeholder="単語や意味を検索..." class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button onclick="toggleListOnlyWrong()" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition shrink-0 ${state.listOnlyWrong ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
+              ★重要のみ
+            </button>
+          </div>
+
+          <!-- 単語カードリスト -->
+          <div class="space-y-2.5 pt-1">
+            ${indexedWords.length === 0 ? `
+              <div class="text-center py-12 text-slate-400 text-sm">条件に一致する単語がありません</div>
+            ` : indexedWords.map(({ number, item }) => `
+              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-2">
+                <div onclick="speakWord('${escapeHtml(item.word)}', '${item.category}')" class="flex-1 cursor-pointer">
+                  <div class="flex items-center gap-1.5 text-xs mb-1">
+                    <span class="font-bold text-slate-400">#${number}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] font-bold">${item.category}</span>
+                    ${item.category === '英語' ? '<span class="text-indigo-500 text-xs">🔊</span>' : ''}
+                    ${item.isWrong ? '<span class="text-rose-600 dark:text-rose-400 font-bold text-[11px]">★重要</span>' : ''}
+                  </div>
+                  <div class="font-bold text-lg leading-snug">${escapeHtml(item.word)}</div>
+                  <div class="text-sm text-slate-600 dark:text-slate-300 mt-0.5">${escapeHtml(item.meaning)}</div>
+                </div>
+                <div class="flex items-center shrink-0">
+                  <button onclick="toggleWordWrong('${item.id}')" class="p-2 text-xl ${item.isWrong ? 'text-rose-500' : 'text-slate-300 dark:text-slate-600'}" title="重要マーク切替">
+                    ${item.isWrong ? '★' : '☆'}
+                  </button>
+                  <button onclick="openEditWordModal('${item.id}')" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">編集</button>
+                  <button onclick="openTwoStepWordDelete('${item.id}')" class="px-2.5 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg">削除</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function openBook(bookName) {
+      state.listOpenedBook = bookName;
+      state.listSearchQuery = '';
+      state.listOnlyWrong = false;
+      render();
+    }
+
+    function closeBook() {
+      state.listOpenedBook = null;
+      render();
+    }
+
+    function updateListSearch(val) {
+      state.listSearchQuery = val;
+      render();
+      // フォーカス維持
+      const input = document.querySelector('#main-content input[type="text"]');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    function toggleListOnlyWrong() {
+      state.listOnlyWrong = !state.listOnlyWrong;
+      render();
+    }
+
+    function toggleWordWrong(id) {
+      state.words = state.words.map(w => w.id === id ? { ...w, isWrong: !w.isWrong } : w);
+      saveWords();
+      render();
+    }
+
+    // 単語の編集モーダル
+    function openEditWordModal(id) {
+      const target = state.words.find(w => w.id === id);
+      if (!target) return;
+
+      openModal(`
+        <h3 class="text-lg font-bold">単語の編集</h3>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">単語</label>
+            <input type="text" id="edit-word-val" value="${escapeHtml(target.word)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">意味</label>
+            <input type="text" id="edit-meaning-val" value="${escapeHtml(target.meaning)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-sm">キャンセル</button>
+          <button onclick="saveEditedWord('${target.id}')" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">保存する</button>
+        </div>
+      `);
+    }
+
+    function saveEditedWord(id) {
+      const w = document.getElementById('edit-word-val').value.trim();
+      const m = document.getElementById('edit-meaning-val').value.trim();
+      if (!w || !m) {
+        showToast('単語と意味を入力してください');
+        return;
+      }
+      state.words = state.words.map(item => item.id === id ? { ...item, word: w, meaning: m } : item);
+      saveWords();
+      closeModal();
+      showToast('変更を保存しました');
+      render();
+    }
+
+    // 単語削除の「二段階認証」モーダル
+    function openTwoStepWordDelete(id) {
+      const target = state.words.find(w => w.id === id);
+      if (!target) return;
+
+      openModal(`
+        <h3 class="text-lg font-bold text-rose-600">単語の削除確認</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          「<strong>${escapeHtml(target.word)}</strong> : ${escapeHtml(target.meaning)}」を本当に削除しますか？
+        </p>
+        <div class="flex gap-2 pt-2">
+          <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-sm">キャンセル</button>
+          <button onclick="executeWordDelete('${target.id}')" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm">削除する</button>
+        </div>
+      `);
+    }
+
+    function executeWordDelete(id) {
+      state.words = state.words.filter(w => w.id !== id);
+      saveWords();
+      closeModal();
+      showToast('単語を削除しました');
+      render();
+    }
+
+    // 単語帳削除の「三段階認証」モーダル（「削除」と手入力しないとボタンが有効にならない）
+    function openThreeStepBookDelete(bookName) {
+      openModal(`
+        <h3 class="text-lg font-bold text-rose-600 flex items-center gap-1.5">⚠️ 単語帳の完全削除</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          単語帳「<strong>${escapeHtml(bookName)}</strong>」に含まれるすべての単語が完全に削除されます。この操作は元に戻せません。
+        </p>
+        <div class="space-y-1.5 pt-1">
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">確認のため、下に「削除」と入力してください:</label>
+          <input type="text" id="book-delete-confirm-input" oninput="checkBookDeleteInput()" placeholder="削除" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-sm">キャンセル</button>
+          <button id="book-delete-final-btn" disabled onclick="executeBookDelete('${escapeHtml(bookName)}')" class="flex-1 py-2.5 rounded-xl bg-rose-600 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-sm transition">
+            完全に削除する
+          </button>
+        </div>
+      `);
+    }
+
+    function checkBookDeleteInput() {
+      const val = document.getElementById('book-delete-confirm-input').value;
+      const btn = document.getElementById('book-delete-final-btn');
+      btn.disabled = (val !== '削除');
+    }
+
+    function executeBookDelete(bookName) {
+      state.words = state.words.filter(w => w.bookName !== bookName);
+      if (state.listOpenedBook === bookName) state.listOpenedBook = null;
+      if (state.regSelectedBook === bookName) state.regSelectedBook = getBooks()[0] || '';
+      saveWords();
+      closeModal();
+      showToast(`単語帳「${bookName}」を削除しました`);
+      render();
+    }
+
+    // ==========================================
+    // 6. 暗記カードモード (Tab 3)
+    // ==========================================
+    function renderCardTab() {
+      const books = ['すべて', ...getBooks()];
+      if (!books.includes(state.cardSelectedBook)) state.cardSelectedBook = 'すべて';
+
+      const baseWords = state.cardSelectedBook === 'すべて'
+        ? state.words
+        : state.words.filter(w => w.bookName === state.cardSelectedBook);
+
+      const filteredWords = state.cardOnlyWrong ? baseWords.filter(w => w.isWrong) : baseWords;
+
+      let startIdx = (parseInt(state.cardStartNum, 10) || 1) - 1;
+      startIdx = Math.max(0, startIdx);
+      let endIdx = parseInt(state.cardEndNum, 10) || filteredWords.length;
+      endIdx = Math.min(filteredWords.length, Math.max(1, endIdx));
+
+      const targetWords = (filteredWords.length === 0 || startIdx >= endIdx)
+        ? []
+        : filteredWords.slice(Math.min(startIdx, filteredWords.length - 1), endIdx);
+
+      const safeIndex = targetWords.length > 0 ? (state.cardIndex % targetWords.length) : 0;
+      const current = targetWords[safeIndex];
+      const actualNumber = current ? (baseWords.findIndex(w => w.id === current.id) + 1) : 0;
+
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl font-bold">暗記カードモード</h2>
+
+          <!-- 単語帳選択チップ -->
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${books.map(b => `
+              <button onclick="selectCardBook('${escapeHtml(b)}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${state.cardSelectedBook === b ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'}">
+                ${escapeHtml(b)}
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- 重要のみフィルター & 範囲指定 -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 space-y-2.5 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-700 dark:text-slate-300">
+              <input type="checkbox" ${state.cardOnlyWrong ? 'checked' : ''} onchange="toggleCardOnlyWrong(this.checked)" class="w-4 h-4 rounded text-indigo-600" />
+              <span>★この単語帳の「重要単語」だけをカードにする</span>
+            </label>
+
+            ${state.cardSelectedBook !== 'すべて' && !state.cardOnlyWrong && baseWords.length > 0 ? `
+              <div class="flex items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                <span class="text-slate-500">範囲 (1〜${baseWords.length}):</span>
+                <input type="number" value="${state.cardStartNum}" oninput="updateCardRange('start', this.value)" placeholder="開始" class="w-20 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center" />
+                <span>〜</span>
+                <input type="number" value="${state.cardEndNum}" oninput="updateCardRange('end', this.value)" placeholder="終了" class="w-20 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center" />
+              </div>
+            ` : ''}
+          </div>
+
+          ${targetWords.length === 0 ? `
+            <div class="text-center py-20 text-slate-400 text-sm bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
+              該当する単語がありません
+            </div>
+          ` : `
+            <!-- カード上部コントロール（枚数＆ワンタップ重要登録） -->
+            <div class="flex items-center justify-between px-1">
+              <span class="text-xs font-bold text-slate-500">カード: ${safeIndex + 1} / ${targetWords.length} 枚 (#${actualNumber})</span>
+              <button onclick="toggleWordWrong('${current.id}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition ${current.isWrong ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
+                ${current.isWrong ? '★ 重要登録中' : '☆ 重要にする'}
+              </button>
+            </div>
+
+            <!-- フリップカード本体 -->
+            <div onclick="flipCard('${escapeHtml(current.word)}', '${current.category}')" class="card-pop cursor-pointer bg-white dark:bg-slate-900 border-2 ${state.cardIsFlipped ? 'border-indigo-500/50' : 'border-slate-200 dark:border-slate-800'} rounded-3xl h-64 p-6 shadow-md flex flex-col items-center justify-center text-center relative select-none">
+              ${!state.cardIsFlipped ? `
+                <span class="text-xs font-bold text-slate-400 mb-3">📁 ${escapeHtml(current.bookName)}  #${actualNumber}</span>
+                <div class="text-3xl sm:text-4xl font-extrabold tracking-tight break-words max-w-full">${escapeHtml(current.word)}</div>
+                ${current.category === '英語' ? `
+                  <button onclick="event.stopPropagation(); speakWord('${escapeHtml(current.word)}', '英語')" class="mt-4 px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-bold flex items-center gap-1">
+                    <span>🔊</span> 発音を聞く
+                  </button>
+                ` : ''}
+                <span class="absolute bottom-4 text-[11px] text-slate-400">タップして意味を表示</span>
+              ` : `
+                <span class="text-xs font-bold text-indigo-500 mb-2">意味</span>
+                <div class="text-2xl sm:text-3xl font-bold leading-snug break-words max-w-full">${escapeHtml(current.meaning)}</div>
+                <span class="absolute bottom-4 text-[11px] text-slate-400">タップして単語に戻る</span>
+              `}
+            </div>
+
+            <!-- 前へ・次へボタン -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <button onclick="prevCard(${targetWords.length})" class="py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold text-sm shadow-xs active:scale-95 transition">
+                ＜ 前へ
+              </button>
+              <button onclick="nextCard(${targetWords.length})" class="py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-sm shadow-xs active:scale-95 transition">
+                次へ ＞
+              </button>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function selectCardBook(book) {
+      state.cardSelectedBook = book;
+      state.cardStartNum = '';
+      state.cardEndNum = '';
+      state.cardIndex = 0;
+      state.cardIsFlipped = false;
+      render();
+    }
+
+    function toggleCardOnlyWrong(checked) {
+      state.cardOnlyWrong = checked;
+      state.cardIndex = 0;
+      state.cardIsFlipped = false;
+      render();
+    }
+
+    function updateCardRange(type, val) {
+      if (type === 'start') state.cardStartNum = val;
+      else state.cardEndNum = val;
+      state.cardIndex = 0;
+      state.cardIsFlipped = false;
+      render();
+    }
+
+    function flipCard(word, category) {
+      state.cardIsFlipped = !state.cardIsFlipped;
+      if (!state.cardIsFlipped && category === '英語') {
+        speakWord(word, category);
+      }
+      render();
+    }
+
+    function prevCard(total) {
+      state.cardIsFlipped = false;
+      state.cardIndex = (state.cardIndex - 1 + total) % total;
+      render();
+    }
+
+    function nextCard(total) {
+      state.cardIsFlipped = false;
+      state.cardIndex = (state.cardIndex + 1) % total;
+      render();
+    }
+
+    // ==========================================
+    // 7. テストモード (Tab 4)
+    // ==========================================
+    function renderTestTab() {
+      const books = getBooks();
+      const options = ['すべて（全体ランダム）', '★重要単語だけ（全体）', ...books];
+      if (!options.includes(state.testSelectedTarget)) state.testSelectedTarget = 'すべて（全体ランダム）';
+
+      // 1. テスト結果画面
+      if (state.testIsFinished) {
+        const total = state.testQueue.length;
+        const rate = total > 0 ? Math.round((state.testCorrectCount * 100) / total) : 0;
+        return `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-sm text-center space-y-5 mt-4">
+            <div class="text-5xl">🎉</div>
+            <h2 class="text-2xl font-extrabold">テスト終了！</h2>
+            <div class="py-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl space-y-1">
+              <p class="text-sm text-slate-500">正解数: <strong class="text-slate-900 dark:text-white">${state.testCorrectCount} / ${total} 問</strong></p>
+              <p class="text-4xl font-extrabold text-indigo-600 dark:text-indigo-400 pt-1">正答率 ${rate}%</p>
+            </div>
+            <button onclick="resetTestScreen()" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-sm shadow-sm">
+              テスト設定に戻る
+            </button>
+          </div>
+        `;
+      }
+
+      // 2. テスト出題中画面
+      if (state.testIsTesting) {
+        const current = state.testQueue[state.testCurrentIndex];
+        return `
+          <div class="space-y-4">
+            <div class="flex justify-between items-center text-xs font-bold text-slate-500 px-1">
+              <span>第 ${state.testCurrentIndex + 1} 問 / ${state.testQueue.length} 問</span>
+              <span>📁 ${escapeHtml(current.bookName)}</span>
+            </div>
+
+            <!-- 問題カード -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl min-h-[240px] p-6 shadow-md flex flex-col items-center justify-center text-center">
+              <div class="flex items-center justify-center gap-2">
+                <span class="text-3xl font-extrabold tracking-tight">${escapeHtml(current.word)}</span>
+                ${current.category === '英語' ? `
+                  <button onclick="speakWord('${escapeHtml(current.word)}', '英語')" class="p-2 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 text-lg">
+                    🔊
+                  </button>
+                ` : ''}
+              </div>
+
+              ${state.testShowAnswer ? `
+                <div class="w-full border-t border-slate-100 dark:border-slate-800 my-5"></div>
+                <div class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">${escapeHtml(current.meaning)}</div>
+              ` : ''}
+            </div>
+
+            <!-- 操作ボタン -->
+            ${!state.testShowAnswer ? `
+              <button onclick="showTestAnswer()" class="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-base shadow-sm transition">
+                答えを見る
+              </button>
+            ` : `
+              <div class="grid grid-cols-2 gap-3">
+                <button onclick="answerTest(false)" class="py-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition">
+                  間違い (★重要へ)
+                </button>
+                <button onclick="answerTest(true)" class="py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
+                  覚えた！
+                </button>
+              </div>
+            `}
+
+            <div class="text-center pt-2">
+              <button onclick="resetTestScreen()" class="text-xs font-bold text-slate-400 hover:text-slate-600 py-2">
+                テストを中断する
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // 3. テスト設定画面
+      const isSpecificBook = state.testSelectedTarget !== 'すべて（全体ランダム）' && state.testSelectedTarget !== '★重要単語だけ（全体）';
+      const specificWords = isSpecificBook ? state.words.filter(w => w.bookName === state.testSelectedTarget) : [];
+
+      return `
+        <div class="space-y-4">
+          <h2 class="text-xl font-bold">単語テスト設定</h2>
+
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-xs space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-2">1. 出題する単語帳を選択:</label>
+              <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                ${options.map(opt => `
+                  <button onclick="selectTestTarget('${escapeHtml(opt)}')" class="px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition ${state.testSelectedTarget === opt ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
+                    ${escapeHtml(opt)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            ${isSpecificBook ? `
+              <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <input type="checkbox" ${state.testOnlyBookWrong ? 'checked' : ''} onchange="toggleTestOnlyBookWrong(this.checked)" class="w-4 h-4 rounded text-indigo-600" />
+                  <span>この単語帳の「★重要」だけをテストする</span>
+                </label>
+
+                ${!state.testOnlyBookWrong && specificWords.length > 0 ? `
+                  <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1.5">2. 範囲指定 (全 ${specificWords.length} 語):</label>
+                    <div class="flex items-center gap-2">
+                      <input type="number" value="${state.testStartNum}" oninput="updateTestRange('start', this.value)" placeholder="開始 (1)" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-center" />
+                      <span class="text-slate-400">〜</span>
+                      <input type="number" value="${state.testEndNum}" oninput="updateTestRange('end', this.value)" placeholder="終了 (${specificWords.length})" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-center" />
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-300">
+                <input type="checkbox" ${state.testIsRandom ? 'checked' : ''} onchange="toggleTestRandom(this.checked)" class="w-4 h-4 rounded text-indigo-600" />
+                <span>ランダムな順番で出題する</span>
+              </label>
+            </div>
+
+            <button onclick="startTest()" class="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-base shadow-sm transition mt-2">
+              テスト開始！
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectTestTarget(target) {
+      state.testSelectedTarget = target;
+      state.testStartNum = '';
+      state.testEndNum = '';
+      render();
+    }
+
+    function toggleTestOnlyBookWrong(checked) {
+      state.testOnlyBookWrong = checked;
+      render();
+    }
+
+    function updateTestRange(type, val) {
+      if (type === 'start') state.testStartNum = val;
+      else state.testEndNum = val;
+    }
+
+    function toggleTestRandom(checked) {
+      state.testIsRandom = checked;
+    }
+
+    function startTest() {
+      let baseList = [];
+      if (state.testSelectedTarget === 'すべて（全体ランダム）') {
+        baseList = [...state.words];
+      } else if (state.testSelectedTarget === '★重要単語だけ（全体）') {
+        baseList = state.words.filter(w => w.isWrong);
+      } else {
+        const specificWords = state.words.filter(w => w.bookName === state.testSelectedTarget);
+        if (state.testOnlyBookWrong) {
+          baseList = specificWords.filter(w => w.isWrong);
+        } else {
+          let startIdx = (parseInt(state.testStartNum, 10) || 1) - 1;
+          startIdx = Math.max(0, startIdx);
+          let endIdx = parseInt(state.testEndNum, 10) || specificWords.length;
+          endIdx = Math.min(specificWords.length, Math.max(1, endIdx));
+          if (specificWords.length > 0 && startIdx < endIdx) {
+            baseList = specificWords.slice(Math.min(startIdx, specificWords.length - 1), endIdx);
+          }
+        }
+      }
+
+      if (baseList.length === 0) {
+        showToast('出題できる単語がありません');
+        return;
+      }
+
+      if (state.testIsRandom) {
+        for (let i = baseList.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [baseList[i], baseList[j]] = [baseList[j], baseList[i]];
+        }
+      }
+
+      state.testQueue = baseList;
+      state.testCurrentIndex = 0;
+      state.testCorrectCount = 0;
+      state.testShowAnswer = false;
+      state.testIsTesting = true;
+      state.testIsFinished = false;
+      render();
+    }
+
+    function showTestAnswer() {
+      state.testShowAnswer = true;
+      render();
+    }
+
+    function answerTest(isCorrect) {
+      const current = state.testQueue[state.testCurrentIndex];
+      // 正解なら★重要を解除、間違いなら★重要に登録
+      state.words = state.words.map(w => w.id === current.id ? { ...w, isWrong: !isCorrect } : w);
+      saveWords();
+
+      if (isCorrect) state.testCorrectCount++;
+
+      if (state.testCurrentIndex + 1 < state.testQueue.length) {
+        state.testCurrentIndex++;
+        state.testShowAnswer = false;
+      } else {
+        state.testIsTesting = false;
+        state.testIsFinished = true;
+      }
+      render();
+    }
+
+    function resetTestScreen() {
+      state.testIsTesting = false;
+      state.testIsFinished = false;
+      render();
+    }
+
+    // アプリ起動
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
